@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إرسال إلى السيارة</title>
+<style>
+  body { font: 18px system-ui; margin: 0; padding: 24px; background: #0f1419; color: #fff }
+  label { display: block; padding: 28px; border-radius: 14px; background: #1f5fa8; font-size: 22px; text-align: center }
+  label:focus-within { outline: 3px solid #fff }
+  input { position: absolute; opacity: 0; width: 1px }
+  ul { list-style: none; padding: 0 }
+  li { padding: 12px 0; border-bottom: 1px solid #37474f; overflow-wrap: anywhere }
+  p { color: #b0bec5 }
+</style>
+<h1>إرسال ملفات إلى شاشة السيارة</h1>
+<label>اختر الملفات<input type="file" multiple></label>
+<p>أبقِ هذه الصفحة مفتوحة حتى يكتمل الإرسال.</p>
+<ul aria-live="polite"></ul>
+<script>
+  const input = document.querySelector('input'), list = document.querySelector('ul');
+  let queue = Promise.resolve();
+  const send = (file, show) => new Promise(done => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', encodeURIComponent(file.name));
+    x.upload.onprogress = e => show(Math.floor(e.loaded / e.total * 100) + '%');
+    x.onload = () => { show(x.status === 200 ? 'وصل ✓' : 'لم يُحفظ: ' + x.responseText); done(); };
+    x.onerror = () => { show('فشل الإرسال. تأكد أن شاشة الاستقبال مفتوحة في السيارة.'); done(); };
+    x.send(file);
+  });
+  input.onchange = () => {
+    for (const file of input.files) {
+      const row = list.appendChild(document.createElement('li'));
+      const show = text => row.textContent = file.name + ' — ' + text;
+      show('في الانتظار');
+      queue = queue.then(() => send(file, show));
+    }
+    input.value = '';
+  };
+</script>
+</html>

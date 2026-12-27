@@ -5,17 +5,16 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.RemoteException;
+import android.view.Display;
 import android.view.View;
-import android.widget.Button;
 import android.widget.GridLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.byd.autovoice.automata.AutomatedExecuteAidlInterface;
@@ -60,25 +59,20 @@ public class MainActivity extends Activity implements ServiceConnection {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        page.setPadding(dp(24), dp(16), dp(24), dp(16));
-
-        status = text(20, Color.WHITE);
+        LinearLayout page = Ui.page(this);
+        status = Ui.text(this, 20, Color.WHITE, "");
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         page.addView(status);
-        TextView device = text(14, 0xFFB0BEC5);
-        device.setText(deviceInfo());
-        page.addView(device);
+        page.addView(Ui.text(this, 14, Ui.MUTED, deviceInfo()));
 
-        section(page, "النوافذ — تأكد أن لا يد ولا رأس قرب الزجاج قبل الإغلاق", WINDOWS, 0xFF1F5FA8);
-        section(page, "المكيف", CLIMATE, 0xFF1B6E5A);
+        GridLayout tools = section(page, "أدوات");
+        add(tools, "دليل الرسائل الصينية", Ui.GREY, () -> startActivity(new Intent(this, GuideActivity.class)));
+        add(tools, "استقبال ملفات من الآيفون", Ui.GREY, () -> startActivity(new Intent(this, FilesActivity.class)));
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(0xFF0F1419);
-        scroll.addView(page);
-        setContentView(scroll);
+        GridLayout windows = section(page, "النوافذ — تأكد أن لا يد ولا رأس قرب الزجاج قبل الإغلاق");
+        for (String[] c : WINDOWS) add(windows, c[0], Ui.BLUE, () -> send(c[0], c[1]));
+        GridLayout climate = section(page, "المكيف");
+        for (String[] c : CLIMATE) add(climate, c[0], Ui.GREEN, () -> send(c[0], c[1]));
     }
 
     @Override protected void onStart() {
@@ -169,42 +163,31 @@ public class MainActivity extends Activity implements ServiceConnection {
 
     private String deviceInfo() {
         boolean granted = checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED;
+        StringBuilder displays = new StringBuilder();
+        // Shows whether apps can reach the dashboard screen without ADB.
+        for (Display display : getSystemService(DisplayManager.class).getDisplays()) {
+            Display.Mode mode = display.getMode();
+            displays.append("\ndisplay ").append(display.getDisplayId()).append(": ").append(display.getName())
+                    .append(' ').append(mode.getPhysicalWidth()).append('x').append(mode.getPhysicalHeight());
+        }
         return "Android " + Build.VERSION.RELEASE + "  |  " + Build.MODEL
-                + "  |  autovoice " + assistantVersion() + "  |  permission " + (granted ? "OK" : "NO");
+                + "  |  autovoice " + assistantVersion() + "  |  permission " + (granted ? "OK" : "NO") + displays;
     }
 
-    private void section(LinearLayout page, String title, String[][] commands, int color) {
-        TextView heading = text(20, Color.WHITE);
-        heading.setText(title);
-        heading.setPadding(0, dp(20), 0, dp(4));
+    private GridLayout section(LinearLayout page, String title) {
+        TextView heading = Ui.text(this, 20, Color.WHITE, title);
+        heading.setPadding(0, Ui.dp(this, 20), 0, Ui.dp(this, 4));
         page.addView(heading);
-
         GridLayout grid = new GridLayout(this);
         grid.setColumnCount(Math.max(2, getResources().getConfiguration().screenWidthDp / 230));
-        for (String[] command : commands) {
-            Button button = new Button(this);
-            button.setText(command[0]);
-            button.setTextSize(22);
-            button.setTextColor(Color.WHITE);
-            button.setBackgroundTintList(ColorStateList.valueOf(color));
-            button.setOnClickListener(v -> send(command[0], command[1]));
-            GridLayout.LayoutParams size = new GridLayout.LayoutParams(
-                    GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f));
-            size.width = 0;
-            size.height = dp(92);
-            grid.addView(button, size);
-        }
         page.addView(grid);
+        return grid;
     }
 
-    private TextView text(int sp, int color) {
-        TextView view = new TextView(this);
-        view.setTextSize(sp);
-        view.setTextColor(color);
-        return view;
-    }
-
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+    private void add(GridLayout grid, String label, int color, Runnable action) {
+        GridLayout.LayoutParams size = new GridLayout.LayoutParams(
+                GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f));
+        size.width = 0;
+        grid.addView(Ui.button(this, label, color, action), size);
     }
 }

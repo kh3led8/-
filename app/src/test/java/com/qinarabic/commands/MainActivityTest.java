@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.app.Activity;
 import android.app.Application;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -58,6 +59,16 @@ public class MainActivityTest {
         assertTrue(shows(activity, "لم أجد مساعد BYD"));
     }
 
+    @Test public void guideShowsEveryMessageWithItsMeaningAndAction() {
+        GuideActivity guide = Robolectric.setupActivity(GuideActivity.class);
+        for (Guide.Group group : Guide.GROUPS) {
+            for (String[] message : group.messages) {
+                assertEquals(message[0], 3, message.length);
+                for (String text : message) assertTrue(text, shows(guide, text));
+            }
+        }
+    }
+
     private void installAssistant(AutomatedExecuteAidlInterface.Stub stub) {
         PackageInfo info = new PackageInfo();
         info.packageName = MainActivity.ASSISTANT;
@@ -78,11 +89,11 @@ public class MainActivityTest {
         shadowOf(Looper.getMainLooper()).idle();
     }
 
-    private static boolean shows(MainActivity activity, String text) {
+    private static boolean shows(Activity activity, String text) {
         return find(activity, text) != null;
     }
 
-    private static View find(MainActivity activity, String text) {
+    private static View find(Activity activity, String text) {
         ArrayList<View> found = new ArrayList<>();
         activity.getWindow().getDecorView().findViewsWithText(found, text, View.FIND_VIEWS_WITH_TEXT);
         return found.isEmpty() ? null : (TextView) found.get(0);
