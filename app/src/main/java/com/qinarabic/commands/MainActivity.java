@@ -2,12 +2,14 @@ package com.qinarabic.commands;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Display;
 import android.view.View;
 import android.widget.GridLayout;
@@ -50,6 +52,7 @@ public class MainActivity extends Activity {
         add(tools, "استقبال ملفات من الآيفون", Ui.GREY, () -> startActivity(new Intent(this, FilesActivity.class)));
         add(tools, "تقرير السيارة", Ui.GREY,
                 () -> startActivity(new Intent(this, FilesActivity.class).putExtra(FilesActivity.REPORT, true)));
+        add(tools, "إذن الوصول إلى الاستخدام", Ui.GREY, this::openUsageAccess);
 
         GridLayout windows = section(page, "النوافذ — تأكد أن لا يد ولا رأس قرب الزجاج قبل الإغلاق");
         for (String label : Car.WINDOWS) add(windows, label, Ui.BLUE, () -> press(label));
@@ -75,6 +78,15 @@ public class MainActivity extends Activity {
         status.setText("اسمح للتطبيق بالتحكم في المكيف والنوافذ.");
         requestPermissions(missing.toArray(new String[0]), CAR);
         return false;
+    }
+
+    /** Android's own list. DiPlay needs the permission to hide its floating map but offers no way to this page. */
+    private void openUsageAccess() {
+        try {
+            startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+        } catch (ActivityNotFoundException | SecurityException e) {
+            status.setText("هذه الشاشة لا توفّر صفحة إذن الوصول إلى الاستخدام.");
+        }
     }
 
     private void talk() {
