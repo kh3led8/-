@@ -9,7 +9,9 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
+import android.content.pm.ServiceInfo;
 import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
@@ -51,14 +53,14 @@ public class MainActivityTest {
         assertEquals(List.of("0关闭全部车窗"), received);
         Intent arm = shadowOf(app).getBroadcastIntents().get(0);
         assertEquals(MainActivity.ARM, arm.getAction());
-        assertEquals(MainActivity.ASSISTANT, arm.getPackage());
+        assertEquals("com.other.assistant", arm.getPackage());
         assertEquals("1", arm.getStringExtra("TEST_TASKS"));
     }
 
     @Test public void saysSoWhenTheAssistantIsMissing() {
         MainActivity activity = open();
         tap(activity, "تشغيل المكيف");
-        assertTrue(shows(activity, "لم أجد مساعد BYD"));
+        assertTrue(shows(activity, "تقرير السيارة» وأرسله"));
     }
 
     @Test public void guideShowsEveryMessageWithItsMeaningAndAction() {
@@ -84,17 +86,30 @@ public class MainActivityTest {
         assertNull(Voice.command("{\"text\": \"\"}", phrases));
     }
 
+    @Test public void reportDescribesTheAssistant() {
+        installAssistant(null);
+        String report = Report.build(app);
+        assertTrue(report, report.contains("# com.other.assistant") && report.contains(MainActivity.SERVICE));
+    }
+
     private static String heard(String text, double sure) {
         return "{\"result\": [{\"conf\": " + sure + "}], \"text\": \"" + text + "\"}";
     }
 
     private void installAssistant(AutomatedExecuteAidlInterface.Stub stub) {
         PackageInfo info = new PackageInfo();
-        info.packageName = MainActivity.ASSISTANT;
+        info.packageName = "com.other.assistant"; // cars differ in the package name
         info.versionName = "test";
+        ServiceInfo service = new ServiceInfo();
+        service.packageName = info.packageName;
+        service.name = MainActivity.SERVICE;
+        service.exported = true;
+        info.services = new ServiceInfo[]{service};
+        info.applicationInfo = new ApplicationInfo();
+        info.applicationInfo.packageName = info.packageName;
         shadowOf(app.getPackageManager()).installPackage(info);
         shadowOf(app).setComponentNameAndServiceForBindService(
-                new ComponentName(MainActivity.ASSISTANT, MainActivity.SERVICE), stub);
+                new ComponentName("com.other.assistant", MainActivity.SERVICE), stub);
     }
 
     private MainActivity open() {

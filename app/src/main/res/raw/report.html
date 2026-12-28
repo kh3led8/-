@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تقرير السيارة</title>
+<style>
+  body { font: 18px system-ui; margin: 0; padding: 24px; background: #0f1419; color: #fff }
+  button { width: 100%; padding: 24px; border: 0; border-radius: 14px; background: #1f5fa8; color: #fff; font-size: 22px }
+  textarea { box-sizing: border-box; width: 100%; height: 50vh; margin-top: 16px; font: 12px monospace }
+</style>
+<h1>تقرير السيارة</h1>
+<button>انسخ التقرير</button>
+<textarea readonly dir="ltr" aria-label="نص التقرير">REPORT</textarea>
+<script>
+  const text = document.querySelector('textarea'), button = document.querySelector('button');
+  button.onclick = () => {
+    text.focus();
+    text.setSelectionRange(0, text.value.length);
+    button.textContent = document.execCommand('copy') ? 'نُسخ ✓ الصقه في المحادثة' : 'حدّد النص وانسخه يدويًا';
+  };
+</script>
+</html>

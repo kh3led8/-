@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.text.TextUtils;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -35,6 +36,7 @@ import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -42,7 +44,11 @@ import java.util.List;
 
 /** Shows a QR code; the iPhone opens it in Safari and sends files into the car's Downloads folder. */
 public class FilesActivity extends Activity {
+    /** Intent extra: offer the car report instead of receiving files. */
+    static final String REPORT = "report";
+
     private UploadServer server;
+    private boolean started;
     private int choice;
     private Uri lastFile;
     private TextView status, link;
@@ -55,14 +61,15 @@ public class FilesActivity extends Activity {
         LinearLayout page = Ui.page(this);
         page.addView(Ui.text(this, 20, Color.WHITE,
                 "1. صِل الآيفون بنقطة اتصال السيارة، أو صِل السيارة بنقطة اتصال الآيفون.\n"
-                        + "2. امسح الرمز بكاميرا الآيفون واختر الملفات."));
+                        + (report() ? "2. امسح الرمز بكاميرا الآيفون وانسخ التقرير."
+                        : "2. امسح الرمز بكاميرا الآيفون واختر الملفات.")));
         code = new ImageView(this);
         code.setContentDescription("رمز QR لصفحة الإرسال");
         page.addView(code, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 260)));
         link = Ui.text(this, 18, Ui.MUTED, "");
         link.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         page.addView(link);
-        status = Ui.text(this, 22, Color.WHITE, "بانتظار الملفات…");
+        status = Ui.text(this, 22, Color.WHITE, report() ? "" : "بانتظار الملفات…");
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         page.addView(status);
         open = Ui.button(this, "فتح الملف الأخير", Ui.GREEN, this::openLastFile);
@@ -79,9 +86,30 @@ public class FilesActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
+        started = true;
+        if (!report()) {
+            serve("");
+            return;
+        }
+        status.setText("جارٍ فحص السيارة… قد يستغرق دقيقة.");
+        new Thread(() -> {
+            String text = Report.build(this);
+            runOnUiThread(() -> {
+                if (!started || server != null) return;
+                status.setText("التقرير جاهز.");
+                serve(text);
+            });
+        }, "report").start();
+    }
+
+    private boolean report() {
+        return getIntent().getBooleanExtra(REPORT, false);
+    }
+
+    private void serve(String text) {
         try {
             String token = String.valueOf(100_000 + new SecureRandom().nextInt(900_000));
-            server = new UploadServer(token, page(), this::save);
+            server = new UploadServer(token, page(text), this::save);
             showCode();
         } catch (IOException e) {
             status.setText("تعذّر تشغيل الاستقبال: " + e.getMessage());
@@ -89,6 +117,7 @@ public class FilesActivity extends Activity {
     }
 
     @Override protected void onStop() {
+        started = false;
         try {
             if (server != null) server.close();
         } catch (IOException ignored) {
@@ -197,11 +226,12 @@ public class FilesActivity extends Activity {
         for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) out.write(buffer, 0, n);
     }
 
-    private byte[] page() throws IOException {
-        try (InputStream in = getResources().openRawResource(R.raw.upload)) {
+    private byte[] page(String text) throws IOException {
+        try (InputStream in = getResources().openRawResource(report() ? R.raw.report : R.raw.upload)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             copy(in, out);
-            return out.toByteArray();
+            if (!report()) return out.toByteArray();
+            return out.toString("UTF-8").replace("REPORT", TextUtils.htmlEncode(text)).getBytes(StandardCharsets.UTF_8);
         }
     }
 

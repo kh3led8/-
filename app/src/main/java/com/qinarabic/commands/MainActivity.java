@@ -56,6 +56,7 @@ public class MainActivity extends Activity implements ServiceConnection {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private AutomatedExecuteAidlInterface assistant;
     private boolean registered;
+    private ComponentName service;
     private TextView status;
     private final Voice voice = new Voice(new Voice.Listener() {
         @Override public void onStatus(String text) {
@@ -70,9 +71,8 @@ public class MainActivity extends Activity implements ServiceConnection {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         LinearLayout page = Ui.page(this);
-        status = Ui.text(this, 20, Color.WHITE, "");
+        status = Ui.pinned(this);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        page.addView(status);
         page.addView(Ui.text(this, 14, Ui.MUTED, deviceInfo()));
 
         page.addView(Ui.button(this, "🎤 اضغط وتكلّم", Ui.BLUE, this::talk));
@@ -80,6 +80,8 @@ public class MainActivity extends Activity implements ServiceConnection {
         GridLayout tools = section(page, "أدوات");
         add(tools, "دليل الرسائل الصينية", Ui.GREY, () -> startActivity(new Intent(this, GuideActivity.class)));
         add(tools, "استقبال ملفات من الآيفون", Ui.GREY, () -> startActivity(new Intent(this, FilesActivity.class)));
+        add(tools, "تقرير السيارة", Ui.GREY,
+                () -> startActivity(new Intent(this, FilesActivity.class).putExtra(FilesActivity.REPORT, true)));
 
         GridLayout windows = section(page, "النوافذ — تأكد أن لا يد ولا رأس قرب الزجاج قبل الإغلاق");
         for (String[] c : WINDOWS) add(windows, c[0], Ui.BLUE, () -> send(c[0], c[1]));
@@ -105,13 +107,14 @@ public class MainActivity extends Activity implements ServiceConnection {
 
     private void connect() {
         disconnect();
-        if (assistantVersion() == null) {
-            status.setText("لم أجد مساعد BYD الصوتي على هذه الشاشة.");
+        if (service == null) service = Report.commandService(this);
+        if (service == null) {
+            status.setText("مساعد هذه السيارة لا يستقبل الأوامر بالطريقة المعروفة. افتح «تقرير السيارة» وأرسله.");
             return;
         }
         arm();
         try {
-            boolean found = bindService(new Intent().setClassName(ASSISTANT, SERVICE), this, BIND_AUTO_CREATE);
+            boolean found = bindService(new Intent().setComponent(service), this, BIND_AUTO_CREATE);
             registered = true;
             status.setText(found ? "جارٍ الاتصال بمساعد السيارة…"
                     : "المساعد موجود، لكن إصداره لا يوفّر استقبال الأوامر.");
@@ -128,7 +131,7 @@ public class MainActivity extends Activity implements ServiceConnection {
 
     /** The assistant ignores commands until it gets this broadcast. */
     private void arm() {
-        sendBroadcast(new Intent(ARM).setPackage(ASSISTANT).putExtra("TEST_TASKS", "1"));
+        sendBroadcast(new Intent(ARM).setPackage(service.getPackageName()).putExtra("TEST_TASKS", "1"));
     }
 
     private void talk() {
@@ -191,7 +194,7 @@ public class MainActivity extends Activity implements ServiceConnection {
 
     private String assistantVersion() {
         try {
-            return getPackageManager().getPackageInfo(ASSISTANT, 0).versionName;
+            return getPackageManager().getPackageInfo(service == null ? ASSISTANT : service.getPackageName(), 0).versionName;
         } catch (PackageManager.NameNotFoundException e) {
             return null;
         }
