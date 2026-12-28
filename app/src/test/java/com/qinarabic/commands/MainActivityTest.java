@@ -1,6 +1,7 @@
 package com.qinarabic.commands;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -24,6 +25,7 @@ import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -67,6 +69,23 @@ public class MainActivityTest {
                 for (String text : message) assertTrue(text, shows(guide, text));
             }
         }
+    }
+
+    @Test public void everySpokenPhraseBelongsToAButton() throws Exception {
+        MainActivity activity = open();
+        for (String label : Voice.phrases(app.getAssets()).values()) assertTrue(label, shows(activity, label));
+    }
+
+    @Test public void onlyOneClearCommandIsObeyed() throws Exception {
+        Map<String, String> phrases = Voice.phrases(app.getAssets());
+        assertEquals("تشغيل المكيف", Voice.command(heard("شغل المكيف", 0.95), phrases));
+        assertNull(Voice.command(heard("شغل المكيف", 0.5), phrases));
+        assertNull(Voice.command(heard("[unk] شغل المكيف", 0.95), phrases));
+        assertNull(Voice.command("{\"text\": \"\"}", phrases));
+    }
+
+    private static String heard(String text, double sure) {
+        return "{\"result\": [{\"conf\": " + sure + "}], \"text\": \"" + text + "\"}";
     }
 
     private void installAssistant(AutomatedExecuteAidlInterface.Stub stub) {

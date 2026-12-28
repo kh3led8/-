@@ -7,8 +7,9 @@ android {
         applicationId 'com.qinarabic.commands'
         minSdk 24
         targetSdk 34
-        versionCode 2
-        versionName '0.2'
+        versionCode 3
+        versionName '0.3'
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
     }
     buildFeatures { aidl true }
     compileOptions {
@@ -20,6 +21,7 @@ android {
 
 dependencies {
     implementation 'com.google.zxing:core:3.5.3'
+    implementation 'com.alphacephei:vosk-android:0.3.75'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.13'
 }

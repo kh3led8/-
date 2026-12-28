@@ -1,5 +1,6 @@
 package com.qinarabic.commands;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -56,6 +57,15 @@ public class MainActivity extends Activity implements ServiceConnection {
     private AutomatedExecuteAidlInterface assistant;
     private boolean registered;
     private TextView status;
+    private final Voice voice = new Voice(new Voice.Listener() {
+        @Override public void onStatus(String text) {
+            status.setText(text);
+        }
+
+        @Override public void onCommand(String label) {
+            press(label);
+        }
+    });
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -64,6 +74,8 @@ public class MainActivity extends Activity implements ServiceConnection {
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         page.addView(status);
         page.addView(Ui.text(this, 14, Ui.MUTED, deviceInfo()));
+
+        page.addView(Ui.button(this, "🎤 اضغط وتكلّم", Ui.BLUE, this::talk));
 
         GridLayout tools = section(page, "أدوات");
         add(tools, "دليل الرسائل الصينية", Ui.GREY, () -> startActivity(new Intent(this, GuideActivity.class)));
@@ -81,6 +93,7 @@ public class MainActivity extends Activity implements ServiceConnection {
     }
 
     @Override protected void onStop() {
+        voice.cancel();
         disconnect();
         super.onStop();
     }
@@ -116,6 +129,29 @@ public class MainActivity extends Activity implements ServiceConnection {
     /** The assistant ignores commands until it gets this broadcast. */
     private void arm() {
         sendBroadcast(new Intent(ARM).setPackage(ASSISTANT).putExtra("TEST_TASKS", "1"));
+    }
+
+    private void talk() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            voice.toggle(this);
+        } else {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 0);
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            status.setText("تم السماح بالميكروفون. اضغط زر الميكروفون وتكلّم.");
+        } else {
+            status.setText("الأوامر الصوتية تحتاج إلى إذن الميكروفون.");
+        }
+    }
+
+    /** Does what the button with this label does. */
+    void press(String label) {
+        for (String[][] group : new String[][][]{WINDOWS, CLIMATE}) {
+            for (String[] c : group) if (c[0].equals(label)) send(c[0], c[1]);
+        }
     }
 
     private void send(String label, String phrase) {
