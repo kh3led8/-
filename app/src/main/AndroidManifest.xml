@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Declared by the BYD assistant; needed before it accepts commands from another app. -->
-    <uses-permission android:name="com.android.permission.BYD_AUTO_MATED_TEST" />
+    <!-- Defined by the car; the driver allows them in Android's dialog. -->
+    <uses-permission android:name="android.permission.BYDAUTO_AC_COMMON" />
+    <uses-permission android:name="android.permission.BYDAUTO_BODYWORK_COMMON" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Receiving files from the phone over Wi-Fi, and opening a received APK. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
-    <queries><package android:name="com.byd.autovoice" /></queries>
 
     <application
         android:allowBackup="false"

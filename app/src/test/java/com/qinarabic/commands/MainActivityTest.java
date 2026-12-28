@@ -7,16 +7,9 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.app.Application;
-import android.content.ComponentName;
-import android.content.Intent;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageInfo;
-import android.content.pm.ServiceInfo;
 import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
-
-import com.byd.autovoice.automata.AutomatedExecuteAidlInterface;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -26,41 +19,55 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 29)
 public class MainActivityTest {
     private final Application app = RuntimeEnvironment.getApplication();
 
-    @Test public void tapSendsTheChinesePhraseAfterArmingTheAssistant() throws Exception {
-        CountDownLatch called = new CountDownLatch(1);
-        List<String> received = new ArrayList<>();
-        installAssistant(new AutomatedExecuteAidlInterface.Stub() {
-            @Override public void c3(int state, String text) {
-                received.add(state + text);
-                called.countDown();
-            }
-        });
-
+    @Test public void everyButtonReachesTheCar() throws Exception {
         MainActivity activity = open();
-        tap(activity, "إغلاق كل النوافذ");
-
-        assertTrue(called.await(5, TimeUnit.SECONDS));
-        assertEquals(List.of("0关闭全部车窗"), received);
-        Intent arm = shadowOf(app).getBroadcastIntents().get(0);
-        assertEquals(MainActivity.ARM, arm.getAction());
-        assertEquals("com.other.assistant", arm.getPackage());
-        assertEquals("1", arm.getStringExtra("TEST_TASKS"));
+        activity.car = fakeCar();
+        for (String[] group : new String[][]{Car.WINDOWS, Car.CLIMATE}) {
+            for (String label : group) {
+                bydauto.Log.calls.clear();
+                tap(activity, label);
+                for (int i = 0; i < 100 && !shows(activity, "قبلت السيارة الأمر: " + label); i++) {
+                    Thread.sleep(20);
+                    shadowOf(Looper.getMainLooper()).idle();
+                }
+                assertTrue(label, shows(activity, "قبلت السيارة الأمر: " + label));
+                assertEquals(label, 1, bydauto.Log.calls.size());
+            }
+        }
     }
 
-    @Test public void saysSoWhenTheAssistantIsMissing() {
+    @Test public void buttonsMoveOnlyWhatTheyName() throws Exception {
+        assertEquals("window[2, 0, 0, 0]", done("إغلاق نافذة السائق"));
+        assertEquals("window[0, 1, 0, 0]", done("فتح نافذة الراكب"));
+        assertEquals("window[2, 2, 2, 2]", done("إغلاق كل النوافذ"));
+        assertEquals("temperature[0, 23, 0, 1]", done("أبرد"));
+        assertEquals("temperature[0, 22, 0, 1]", done("حرارة 22"));
+        assertEquals("fan[0, 7]", done("هواء أقوى")); // already at the top
+    }
+
+    @Test public void saysSoWhenThisIsNotACar() throws Exception {
         MainActivity activity = open();
         tap(activity, "تشغيل المكيف");
-        assertTrue(shows(activity, "تقرير السيارة» وأرسله"));
+        Thread.sleep(300);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(shows(activity, "ليست شاشة BYD"));
+    }
+
+    private Car fakeCar() {
+        return new Car(app, "bydauto.");
+    }
+
+    private String done(String label) throws Exception {
+        bydauto.Log.calls.clear();
+        assertEquals(0, fakeCar().run(label));
+        return bydauto.Log.calls.get(0);
     }
 
     @Test public void guideShowsEveryMessageWithItsMeaningAndAction() {
@@ -86,30 +93,8 @@ public class MainActivityTest {
         assertNull(Voice.command("{\"text\": \"\"}", phrases));
     }
 
-    @Test public void reportDescribesTheAssistant() {
-        installAssistant(null);
-        String report = Report.build(app);
-        assertTrue(report, report.contains("# com.other.assistant") && report.contains(MainActivity.SERVICE));
-    }
-
     private static String heard(String text, double sure) {
         return "{\"result\": [{\"conf\": " + sure + "}], \"text\": \"" + text + "\"}";
-    }
-
-    private void installAssistant(AutomatedExecuteAidlInterface.Stub stub) {
-        PackageInfo info = new PackageInfo();
-        info.packageName = "com.other.assistant"; // cars differ in the package name
-        info.versionName = "test";
-        ServiceInfo service = new ServiceInfo();
-        service.packageName = info.packageName;
-        service.name = MainActivity.SERVICE;
-        service.exported = true;
-        info.services = new ServiceInfo[]{service};
-        info.applicationInfo = new ApplicationInfo();
-        info.applicationInfo.packageName = info.packageName;
-        shadowOf(app.getPackageManager()).installPackage(info);
-        shadowOf(app).setComponentNameAndServiceForBindService(
-                new ComponentName("com.other.assistant", MainActivity.SERVICE), stub);
     }
 
     private MainActivity open() {

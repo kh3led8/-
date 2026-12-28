@@ -1,7 +1,6 @@
 package com.qinarabic.commands;
 
 import android.annotation.SuppressLint;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.ComponentInfo;
 import android.content.pm.PackageInfo;
@@ -24,31 +23,28 @@ final class Report {
     private static final int MAX_LENGTH = 60_000;
     private static final String CAR = "android.hardware.bydauto.";
 
-    /** The assistant's command service, under whatever package name this car uses; null if there is none. */
-    static ComponentName commandService(Context context) {
-        String wanted = MainActivity.SERVICE.substring(MainActivity.SERVICE.lastIndexOf('.'));
-        for (PackageInfo app : apps(context)) {
-            if (app.services == null) continue;
-            for (ServiceInfo service : app.services) {
-                if (service.exported && service.name.endsWith(wanted)) {
-                    return new ComponentName(app.packageName, service.name);
-                }
-            }
-        }
-        return null;
-    }
-
     static String build(Context context) {
         PackageManager packages = context.getPackageManager();
         StringBuilder out = new StringBuilder();
         line(out, "Android " + Build.VERSION.RELEASE + " | " + Build.MODEL + " | " + Build.DISPLAY);
-        line(out, "command service: " + commandService(context));
+        line(out, "\n== car answers");
+        Car car = new Car(context);
+        String ac = "ac.BYDAutoAcDevice", body = "bodywork.BYDAutoBodyworkDevice";
+        line(out, "not allowed: " + Car.missingPermissions(context));
+        for (String name : new String[]{"getAcOnlineState", "getAcStartState", "getTemperatureUnit", "getAcWindLevel"}) {
+            read(out, car, ac, name);
+        }
+        read(out, car, ac, "getTemprature", 1);
+        for (String name : new String[]{"getWindowPermitState", "getSmartVoiceLimit", "getPowerLevel"}) {
+            read(out, car, body, name);
+        }
+        for (int window = 1; window <= 4; window++) read(out, car, body, "getWindowState", window);
 
         line(out, "\n== permissions");
         for (PackageInfo app : apps(context)) {
             if (app.permissions == null) continue;
             for (PermissionInfo p : app.permissions) {
-                if (p.name.contains("BYDAUTO_") || p.name.equals(MainActivity.PERMISSION)) {
+                if (p.name.matches(".*(BYDAUTO_(AC|BODYWORK)_|autovoice|AUTO_MATED).*")) {
                     line(out, p.name + " level=" + p.protectionLevel + " by " + app.packageName);
                 }
             }
@@ -68,7 +64,7 @@ final class Report {
 
         line(out, "\n== car classes");
         for (String name : new String[]{"ac.BYDAutoAcDevice", "bodywork.BYDAutoBodyworkDevice",
-                "setting.BYDAutoSettingDevice", "BYDAutoDeviceManager"}) {
+                "BYDAutoDeviceManager"}) {
             methods(out, context.getClassLoader(), CAR + name);
         }
         return out.length() > MAX_LENGTH ? out.substring(0, MAX_LENGTH) + "\n(cut)" : out.toString();
@@ -89,6 +85,16 @@ final class Report {
         return apps;
     }
 
+    private static void read(StringBuilder out, Car car, String device, String name, int... values) {
+        String answer;
+        try {
+            answer = String.valueOf(car.call(device, name, values));
+        } catch (Exception | LinkageError e) {
+            answer = e.toString();
+        }
+        line(out, name + Arrays.toString(values) + " = " + answer);
+    }
+
     private static void components(StringBuilder out, String kind, ComponentInfo[] all) {
         if (all == null) return;
         for (ComponentInfo c : all) {
@@ -107,7 +113,7 @@ final class Report {
                     Context.CONTEXT_INCLUDE_CODE | Context.CONTEXT_IGNORE_SECURITY).getClassLoader();
             TreeSet<String> names = new TreeSet<>();
             for (String name : Collections.list(new dalvik.system.DexFile(app.applicationInfo.sourceDir).entries())) {
-                if (name.startsWith("android.") || name.startsWith("com.google.")) continue;
+                if (!name.startsWith("com.byd.")) continue;
                 if (name.endsWith("$Stub")) names.add(name.substring(0, name.length() - 5));
                 else if (name.contains("Automat")) line(out, "class " + name);
             }
