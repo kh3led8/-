@@ -17,57 +17,36 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowMediaPlayer;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 29)
 public class MainActivityTest {
     private final Application app = RuntimeEnvironment.getApplication();
 
-    @Test public void everyButtonReachesTheCar() throws Exception {
+    @Test public void everyButtonSpeaksItsOwnCommand() {
+        ShadowMediaPlayer.setMediaInfoProvider(source -> new ShadowMediaPlayer.MediaInfo());
         MainActivity activity = open();
-        activity.car = fakeCar();
-        for (String[] group : new String[][]{Car.WINDOWS, Car.CLIMATE}) {
-            for (String label : group) {
-                bydauto.Log.calls.clear();
-                tap(activity, label);
-                for (int i = 0; i < 100 && !shows(activity, "قبلت السيارة الأمر: " + label); i++) {
-                    Thread.sleep(20);
-                    shadowOf(Looper.getMainLooper()).idle();
-                }
-                assertTrue(label, shows(activity, "قبلت السيارة الأمر: " + label));
-                assertEquals(label, 1, bydauto.Log.calls.size());
+        Set<Integer> sounds = new HashSet<>(Assistant.WINDOWS.values());
+        sounds.addAll(Assistant.CLIMATE.values());
+        assertEquals(Assistant.WINDOWS.size() + Assistant.CLIMATE.size(), sounds.size());
+        for (Map<String, Integer> group : Arrays.asList(Assistant.WINDOWS, Assistant.CLIMATE)) {
+            for (Map.Entry<String, Integer> command : group.entrySet()) {
+                tap(activity, command.getKey());
+                assertTrue(command.getKey(), shows(activity, "أقولها للسيارة بالصينية: " + command.getKey()));
             }
         }
     }
 
-    @Test public void buttonsMoveOnlyWhatTheyName() throws Exception {
-        assertEquals("window[2, 0, 0, 0]", done("إغلاق نافذة السائق"));
-        assertEquals("window[0, 1, 0, 0]", done("فتح نافذة الراكب"));
-        assertEquals("window[2, 2, 2, 2]", done("إغلاق كل النوافذ"));
-        assertEquals("temperature[0, 23, 0, 1]", done("أبرد"));
-        assertEquals("temperature[0, 22, 0, 1]", done("حرارة 22"));
-        assertEquals("fan[0, 7]", done("هواء أقوى")); // already at the top
-    }
-
-    @Test public void saysSoWhenThisIsNotACar() throws Exception {
-        MainActivity activity = open();
-        tap(activity, "تشغيل المكيف");
-        Thread.sleep(300);
-        shadowOf(Looper.getMainLooper()).idle();
-        assertTrue(shows(activity, "ليست شاشة BYD"));
-    }
-
-    private Car fakeCar() {
-        return new Car(app, "bydauto.");
-    }
-
-    private String done(String label) throws Exception {
-        bydauto.Log.calls.clear();
-        assertEquals(0, fakeCar().run(label));
-        return bydauto.Log.calls.get(0);
+    @Test public void soundChannelIsKept() {
+        tap(open(), "طريقة الصوت: 1 من 3");
+        assertTrue(shows(open(), "طريقة الصوت: 2 من 3"));
     }
 
     @Test public void guideShowsEveryMessageWithItsMeaningAndAction() {

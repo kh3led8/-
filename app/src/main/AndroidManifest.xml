@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Defined by the car; the driver allows them in Android's dialog. -->
-    <uses-permission android:name="android.permission.BYDAUTO_AC_COMMON" />
-    <uses-permission android:name="android.permission.BYDAUTO_BODYWORK_COMMON" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Receiving files from the phone over Wi-Fi, and opening a received APK. -->

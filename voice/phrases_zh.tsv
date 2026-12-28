@@ -1,0 +1,17 @@
+ac_on	打开空调
+ac_off	关闭空调
+cooler	温度调低一点
+warmer	温度调高一点
+temp_22	温度调到二十二度
+fan_up	风量调大一点
+fan_down	风量调小一点
+recirculate	打开内循环
+defrost_on	打开前挡风玻璃除霜
+defrost_off	关闭前挡风玻璃除霜
+windows_open	打开所有车窗
+windows_close	关闭所有车窗
+windows_vent	所有车窗打开一点
+driver_open	打开主驾驶车窗
+driver_close	关闭主驾驶车窗
+passenger_open	打开副驾驶车窗
+passenger_close	关闭副驾驶车窗

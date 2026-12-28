@@ -27,19 +27,6 @@ final class Report {
         PackageManager packages = context.getPackageManager();
         StringBuilder out = new StringBuilder();
         line(out, "Android " + Build.VERSION.RELEASE + " | " + Build.MODEL + " | " + Build.DISPLAY);
-        line(out, "\n== car answers");
-        Car car = new Car(context);
-        String ac = "ac.BYDAutoAcDevice", body = "bodywork.BYDAutoBodyworkDevice";
-        line(out, "not allowed: " + Car.missingPermissions(context));
-        for (String name : new String[]{"getAcOnlineState", "getAcStartState", "getTemperatureUnit", "getAcWindLevel"}) {
-            read(out, car, ac, name);
-        }
-        read(out, car, ac, "getTemprature", 1);
-        for (String name : new String[]{"getWindowPermitState", "getSmartVoiceLimit", "getPowerLevel"}) {
-            read(out, car, body, name);
-        }
-        for (int window = 1; window <= 4; window++) read(out, car, body, "getWindowState", window);
-
         line(out, "\n== permissions");
         for (PackageInfo app : apps(context)) {
             if (app.permissions == null) continue;
@@ -83,16 +70,6 @@ final class Report {
             }
         }
         return apps;
-    }
-
-    private static void read(StringBuilder out, Car car, String device, String name, int... values) {
-        String answer;
-        try {
-            answer = String.valueOf(car.call(device, name, values));
-        } catch (Exception | LinkageError e) {
-            answer = e.toString();
-        }
-        line(out, name + Arrays.toString(values) + " = " + answer);
     }
 
     private static void components(StringBuilder out, String kind, ComponentInfo[] all) {
