@@ -31,7 +31,10 @@ def silence(seconds):
 wake = say("你好小迪")
 for line in (here / "phrases_zh.tsv").read_text(encoding="utf8").splitlines():
     name, text = line.split("\t")
-    # 0.7 s frees the microphone; 2.5 s lets the assistant answer. shortcut: fixed waits, change if the car is slower.
-    sound = np.concatenate([silence(0.7), wake, silence(2.5), say(text), silence(0.3)])
+    # This car swallows the start of a sound: a phrase at 0.7 s was never heard, one at 4.4 s was. So the wake phrase
+    # is said at both. 2.5 s lets the assistant answer. shortcut: fixed waits, change if another car is slower.
+    lead = np.concatenate([silence(0.7), wake])
+    lead = np.concatenate([lead, silence(4.4 - len(lead) / tts.sample_rate)])
+    sound = np.concatenate([lead, wake, silence(2.5), say(text), silence(0.3)])
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(tts.sample_rate), "-ac", "1", "-i", "-",
                     "-c:a", "libvorbis", "-q:a", "4", str(raw / f"zh_{name}.ogg")], input=sound.astype("<f4").tobytes(), check=True)

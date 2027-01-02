@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
         Integer sound = Assistant.WINDOWS.get(label);
         if (sound == null) sound = Assistant.CLIMATE.get(label);
         status.setText(assistant.say(this, sound, channel())
-                ? "أقولها للسيارة بالصينية: " + label + "\nابقوا صامتين لحظة."
+                ? "أقولها للسيارة بالصينية: " + label + "\nابقوا صامتين نحو 10 ثوانٍ."
                 : "تعذّر تشغيل الصوت.");
     }
 
