@@ -2,13 +2,16 @@ package com.qinarabic.commands;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Display;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.GridLayout;
@@ -47,6 +50,8 @@ public class MainActivity extends Activity {
         add(tools, "استقبال ملفات من الآيفون", Ui.GREY, () -> startActivity(new Intent(this, FilesActivity.class)));
         add(tools, "تقرير السيارة", Ui.GREY,
                 () -> startActivity(new Intent(this, FilesActivity.class).putExtra(FilesActivity.REPORT, true)));
+        add(tools, "تفعيل لمس الشاشة", Ui.GREY, this::turnOnHands);
+        add(tools, "تعلّم أزرار المكيف", Ui.GREY, this::learn);
         channel = add(tools, channelLabel(), Ui.GREY, this::nextChannel);
 
         GridLayout windows = section(page, "النوافذ — تأكد أن لا يد ولا رأس قرب الزجاج قبل الإغلاق");
@@ -59,6 +64,33 @@ public class MainActivity extends Activity {
     @Override protected void onStop() {
         voice.cancel();
         super.onStop();
+    }
+
+    /** Our own swipe passes over this page too, and must not press the buttons under it. */
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        return Hands.swiping || super.dispatchTouchEvent(event);
+    }
+
+    private void turnOnHands() {
+        if (Hands.on != null) {
+            status.setText("لمس الشاشة مفعّل. جرّب: أبرد.");
+            return;
+        }
+        status.setText("شغّل المفتاح بجانب «سيارتي بالعربي»، ثم ارجع إلى هنا.");
+        try {
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        } catch (ActivityNotFoundException | SecurityException e) {
+            status.setText("السيارة لا تفتح صفحة Accessibility من هنا.");
+        }
+    }
+
+    private void learn() {
+        if (Hands.on == null) {
+            turnOnHands();
+            return;
+        }
+        Hands.on.learn();
+        status.setText("معك دقيقة: افتح صفحة المكيف فقط واضغط أزرارها، ثم ارجع وافتح «تقرير السيارة».");
     }
 
     private int channel() {
@@ -90,8 +122,16 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Tells the car's assistant what the button with this label says. */
+    /** Does what the button with this label says: by touch where the car has a swipe for it, else through its assistant. */
     void press(String label) {
+        int[] swipe = Hands.SWIPES.get(label);
+        if (swipe != null && Hands.on != null) {
+            status.setText("ألمس الشاشة: " + label);
+            Hands.on.swipe(swipe[0], swipe[1], ok -> {
+                if (!ok) status.setText("لم تقبل السيارة اللمس. لا تلمس الشاشة أثناء الأمر، وأعد المحاولة.");
+            });
+            return;
+        }
         Integer sound = Assistant.WINDOWS.get(label);
         if (sound == null) sound = Assistant.CLIMATE.get(label);
         status.setText(assistant.say(this, sound, channel())

@@ -27,6 +27,8 @@ final class Report {
         PackageManager packages = context.getPackageManager();
         StringBuilder out = new StringBuilder();
         line(out, "Android " + Build.VERSION.RELEASE + " | " + Build.MODEL + " | " + Build.DISPLAY);
+        // First, so that a long report cannot cut it off.
+        if (!Hands.seen().isEmpty()) line(out, "\n== screen\n" + Hands.seen());
         line(out, "\n== permissions");
         for (PackageInfo app : apps(context)) {
             if (app.permissions == null) continue;
